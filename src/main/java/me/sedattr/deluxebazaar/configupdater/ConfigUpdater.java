@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
+@SuppressWarnings("unchecked")
 public class ConfigUpdater {
     private static final char SEPARATOR = '.';
 
@@ -146,7 +147,13 @@ public class ConfigUpdater {
         ignoredSections.forEach(section -> {
             String[] split = section.split("[" + SEPARATOR + "]");
             String key = split[split.length - 1];
-            Map<Object, Object> map = getSection(section, root);
+            Map<Object, Object> map;
+            try {
+                map = getSection(section, root);
+            } catch (IllegalArgumentException e) {
+                // the ignored section does not exist (or is a plain value) in this file, so there is nothing to keep
+                return;
+            }
 
             StringBuilder keyBuilder = new StringBuilder();
             for (int i = 0; i < split.length; i++) {
@@ -158,7 +165,10 @@ public class ConfigUpdater {
                 }
             }
 
-            ignoredSectionValues.put(section, buildIgnored(key, map, comments, keyBuilder, new StringBuilder(), yaml));
+            try {
+                ignoredSectionValues.put(section, buildIgnored(key, map, comments, keyBuilder, new StringBuilder(), yaml));
+            } catch (IllegalArgumentException ignored) {
+            }
         });
 
         return ignoredSectionValues;

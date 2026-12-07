@@ -238,9 +238,17 @@ public class SubcategoryMenu {
         String mode = playerBazaar.getMode();
 
         for (String entry : items) {
-            String[] args = entry.split("[:]", 2);
+            // entry format: ITEM:SLOT (ITEM:PAGE:SLOT is accepted too, the slot is always the last number)
+            String[] args = entry.split("[:]");
             if (args.length < 2)
                 continue;
+
+            int itemSlot;
+            try {
+                itemSlot = Integer.parseInt(args[args.length - 1].trim());
+            } catch (NumberFormatException e) {
+                continue;
+            }
 
             ItemStack item;
             List<String> lore = new ArrayList<>();
@@ -370,7 +378,7 @@ public class SubcategoryMenu {
             }
 
             Utils.changeLore(item, lore, null);
-            gui.setItem(Integer.parseInt(args[1]) - 1, ClickableItem.of(item, (event ->  {
+            gui.setItem(itemSlot - 1, ClickableItem.of(item, (event ->  {
                 if (subcategorySection == null)
                 new ItemMenu(player).openMenu(args[0]);
                 else {

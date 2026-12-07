@@ -74,6 +74,6 @@ public class InventoryListeners implements Listener {
         if (InventoryAPI.getInstance() == null)
             return;
 
-        TaskUtils.runLater(() -> gui.open(player), 1L);
+        TaskUtils.runLater(player, () -> gui.open(player), 1L);
     }
 }

@@ -292,7 +292,7 @@ item_price_changing:
   # Available Placeholders: %default_buy_price%, %default_sell_price%, %item_buy_price%, %item_sell_price%
   refresh:
     enabled: true
-    time: 60
+    time: 60 # Minutes between price refreshes. Used by the refresh task (if missing, "item_price_changing.time" above is used instead); the "time" above only controls the supply/demand save task.
     buy_formula: "%default_buy_price% / 5"
     sell_formula: "%default_sell_price% / 10"
   # Available Placeholders: %item_buy_price%, %item_sell_price%, %item_buy_amount%, %item_sell_amount%

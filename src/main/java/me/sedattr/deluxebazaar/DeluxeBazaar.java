@@ -18,6 +18,7 @@ import me.sedattr.deluxebazaar.menus.InputMenu;
 import me.sedattr.deluxebazaar.others.Logger;
 import me.sedattr.deluxebazaar.others.Metrics;
 import me.sedattr.deluxebazaar.others.NumberFormat;
+import me.sedattr.deluxebazaar.others.VersionHelper;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
@@ -74,7 +75,7 @@ public class DeluxeBazaar extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
-        this.version = Integer.valueOf(Bukkit.getBukkitVersion().substring(2, 4).replace(".", ""));
+        this.version = VersionHelper.version();
 
         saveDefaultConfig();
 
@@ -85,7 +86,8 @@ public class DeluxeBazaar extends JavaPlugin {
         registerCommandsListeners();
         InventoryAPI.setup(DeluxeBazaar.this);
 
-        String version = "1." + this.version;
+        int[] v = VersionHelper.current();
+        String version = v[0] + "." + v[1] + (v[2] > 0 ? "." + v[2] : "");
         Logger.sendConsoleMessage("Your server is running on &f" + version + "%level_color%.", Logger.LogLevel.INFO);
 
         long time = System.currentTimeMillis();
@@ -128,7 +130,7 @@ public class DeluxeBazaar extends JavaPlugin {
             try {
                 ConfigUpdater.update(DeluxeBazaar.getInstance(), "messages.yml", messagesFile);
                 ConfigUpdater.update(DeluxeBazaar.getInstance(), "config.yml", configFile, Collections.singletonList("item_name_detection.normal_items"));
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 e.printStackTrace();
             }
 

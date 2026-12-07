@@ -1527,7 +1527,7 @@ public enum MaterialHelper {
     public static Material getMaterial(String name) {
         if (name == null || name.isEmpty())
             return null;
-        name = name.toUpperCase();
+        name = name.toUpperCase(java.util.Locale.ROOT);
 
         MaterialHelper nameCache = NAME_CACHE.getOrDefault(name, null);
         if (nameCache != null)

@@ -3,10 +3,10 @@ package me.sedattr.deluxebazaar.menus;
 import de.rapha149.signgui.SignGUI;
 import me.sedattr.deluxebazaar.DeluxeBazaar;
 import me.sedattr.deluxebazaar.others.ChatInput;
+import me.sedattr.deluxebazaar.others.Logger;
 import me.sedattr.deluxebazaar.others.TaskUtils;
 import me.sedattr.deluxebazaar.others.Utils;
 import net.wesjd.anvilgui.AnvilGUI;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -22,7 +22,7 @@ public class InputMenu {
     }
 
     public void open(Player player, MenuManager menuManager) {
-        TaskUtils.run(() -> {
+        TaskUtils.run(player, () -> {
             if (this.type.equalsIgnoreCase("sign"))
                 signInput(player, menuManager);
             else if (this.type.equalsIgnoreCase("anvil"))
@@ -42,13 +42,15 @@ public class InputMenu {
                         .setLines(lines.get(0), lines.get(1), lines.get(2), lines.get(3))
                         .setHandler((p, entry) -> {
                             String result = entry.getLineWithoutColor(0).trim();
-                            TaskUtils.runLater(() -> menuManager.inputResult(result), 1L);
+                            TaskUtils.runLater(player, () -> menuManager.inputResult(result), 1L);
 
                             return Collections.emptyList();
                         }).build();
 
                 gui.open(player);
-            } catch (Exception exception) {
+            } catch (Exception | LinkageError exception) {
+                // SignGUI does not support this server version (or failed), try the anvil input instead
+                warnOnce("Sign input", exception);
                 anvilInput(player, menuManager);
             }
         } else
@@ -66,19 +68,28 @@ public class InputMenu {
                         }
 
                         String result = state.getText().trim();
-                        TaskUtils.runLater(() -> menuManager.inputResult(result), 1L);
+                        TaskUtils.runLater(player, () -> menuManager.inputResult(result), 1L);
 
                         return Collections.singletonList(AnvilGUI.ResponseAction.close());
                     }).text(Utils.colorize((DeluxeBazaar.getInstance().messagesFile.getString("input_lines.anvil." + textType))))
                     .plugin(DeluxeBazaar.getInstance());
 
             if (TaskUtils.isFolia)
-                builder.mainThreadExecutor((command) -> Bukkit.getGlobalRegionScheduler().execute(DeluxeBazaar.getInstance(), command));
+                builder.mainThreadExecutor(command -> TaskUtils.run(player, command));
 
             builder.open(player);
-        } catch (Exception exception) {
+        } catch (Exception | LinkageError exception) {
+            // AnvilGUI throws an Error (not an Exception) on server versions it does not support yet, e.g. ExceptionInInitializerError
+            warnOnce("Anvil input", exception);
             chatInput(player, menuManager);
         }
+    }
+
+    private final java.util.Set<String> warned = new java.util.HashSet<>();
+
+    private void warnOnce(String name, Throwable throwable) {
+        if (warned.add(name))
+            Logger.sendConsoleMessage(name + " is not working on this server version, falling back to the next input type. &7(" + throwable + ")", Logger.LogLevel.WARN);
     }
 
     private void chatInput(Player player, MenuManager menuManager) {

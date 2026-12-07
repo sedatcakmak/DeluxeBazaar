@@ -20,8 +20,8 @@ their progress across categories and items.
 
 ## Requirements
 
-- Spigot / Paper / Folia (built against API 1.13)
-- Java 8 or newer
+- Spigot / Paper / Folia (api-version 1.13, built against the 26.x API; runs on 1.8 - 26.x)
+- Java 17 or newer
 - Optional integrations (soft dependencies): Vault, CoinsEngine,
   HeadDatabase, ProtocolLib, RoyaleEconomy, PlaceholderAPI, PlayerPoints,
   TokenManager, Lands, EcoBits, ExecutableItems, MMOItems, EcoItems,

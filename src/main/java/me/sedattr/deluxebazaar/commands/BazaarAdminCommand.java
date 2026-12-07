@@ -8,6 +8,7 @@ import me.sedattr.deluxebazaar.managers.BazaarItem;
 import me.sedattr.deluxebazaar.managers.PlayerBazaar;
 import me.sedattr.deluxebazaar.menus.MainMenu;
 import me.sedattr.deluxebazaar.others.PlaceholderUtil;
+import me.sedattr.deluxebazaar.others.TaskUtils;
 import me.sedattr.deluxebazaar.others.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -58,7 +59,7 @@ public class BazaarAdminCommand implements CommandExecutor, TabCompleter {
                     Bukkit.getServer().getOnlinePlayers().forEach(player -> {
                         HInventory gui = InventoryAPI.getInventory(player);
                         if (gui != null)
-                            player.closeInventory();
+                            TaskUtils.runFor(player, player::closeInventory);
                     });
 
                     DeluxeBazaar.getInstance().databaseManager.saveDatabase();
@@ -89,9 +90,12 @@ public class BazaarAdminCommand implements CommandExecutor, TabCompleter {
                     }
 
                     String category = args.length > 2 ? args[2] : DeluxeBazaar.getInstance().configFile.getString("settings.default_category", "mining");
-                    DeluxeBazaar.getInstance().itemHandler.updateSellableItems(player);
+                    // the target can be on another region/thread on Folia
+                    TaskUtils.runFor(player, () -> {
+                        DeluxeBazaar.getInstance().itemHandler.updateSellableItems(player);
 
-                    new MainMenu(player).openMenu(category, 1);
+                        new MainMenu(player).openMenu(category, 1);
+                    });
                     return true;
                 case "create":
                 case "createitem":
@@ -189,18 +193,21 @@ public class BazaarAdminCommand implements CommandExecutor, TabCompleter {
                         return false;
                     }
 
+                    boolean[] sold = {true};
+                    TaskUtils.runFor(target, () -> {
+                        DeluxeBazaar.getInstance().itemHandler.updateSellableItems(target);
 
-                    DeluxeBazaar.getInstance().itemHandler.updateSellableItems(target);
+                        PlayerBazaar playerBazaar = DeluxeBazaar.getInstance().players.getOrDefault(target.getUniqueId(), new PlayerBazaar(target));
+                        HashMap<String, Integer> items = playerBazaar.getSellableItems();
+                        if (items == null || items.isEmpty()) {
+                            Utils.sendMessage(target, "no_sellable_item");
+                            sold[0] = false;
+                            return;
+                        }
 
-                    PlayerBazaar playerBazaar = DeluxeBazaar.getInstance().players.getOrDefault(target.getUniqueId(), new PlayerBazaar(target));
-                    HashMap<String, Integer> items = playerBazaar.getSellableItems();
-                    if (items == null || items.isEmpty()) {
-                        Utils.sendMessage(target, "no_sellable_item");
-                        return false;
-                    }
-
-                    DeluxeBazaar.getInstance().itemHandler.sellBazaarItems(target, items);
-                    return true;
+                        DeluxeBazaar.getInstance().itemHandler.sellBazaarItems(target, items);
+                    });
+                    return sold[0];
                 }
 
                 case "buy":
@@ -237,7 +244,9 @@ public class BazaarAdminCommand implements CommandExecutor, TabCompleter {
                         return false;
                     }
 
-                    return DeluxeBazaar.getInstance().economyHandler.event(target, args[0].toLowerCase(), itemName, count);
+                    boolean[] done = {true};
+                    TaskUtils.runFor(target, () -> done[0] = DeluxeBazaar.getInstance().economyHandler.event(target, args[0].toLowerCase(), itemName, count));
+                    return done[0];
             }
         }
 

@@ -28,6 +28,14 @@ public class OrderHandler {
                 prices.remove(orderPrice);
 
             orderPrice.setOrderAmount(orderPrice.getOrderAmount()-1);
+
+            // a deleted order must not be filled by later trades
+            List<PlayerOrder> playerOrders = orderPrice.getPlayers().get(order.getPlayer());
+            if (playerOrders != null) {
+                playerOrders.remove(order);
+                if (playerOrders.isEmpty())
+                    orderPrice.getPlayers().remove(order.getPlayer());
+            }
         }
 
         // removing order from player's orders

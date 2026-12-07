@@ -8,7 +8,6 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.profile.PlayerProfile;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -109,7 +108,8 @@ public class SkullTexture {
             item.setItemMeta(sm);
             return item;
         } else {
-            if (DeluxeBazaar.getInstance().version >= 21) {
+            // Bukkit PlayerProfile API (1.18.1+) is the primary path; authlib reflection is only the legacy fallback.
+            if (VersionHelper.isAtLeast(1, 18, 1)) {
                 try {
                     String json = new String(Base64.getDecoder().decode(texture));
                     JsonObject textureJson = JsonParser.parseString(json).getAsJsonObject();
@@ -119,11 +119,7 @@ public class SkullTexture {
                             .get("url").getAsString();
 
                     URL skinUrl = new URL(url);
-                    PlayerProfile profile = Bukkit.createPlayerProfile(UUID.randomUUID());
-                    profile.getTextures().setSkin(skinUrl);
-                    SkullMeta meta = (SkullMeta) item.getItemMeta();
-                    meta.setOwnerProfile(profile);
-                    item.setItemMeta(meta);
+                    ProfileSkull.apply(item, skinUrl);
                 } catch (Exception e) {
                     return getOldSkull(item, texture);
                 }
@@ -133,5 +129,16 @@ public class SkullTexture {
         }
 
         return item;
+    }
+
+    /** Own class so that servers older than 1.18.1 never load org.bukkit.profile (only reached behind the version check above). */
+    private static final class ProfileSkull {
+        static void apply(ItemStack item, URL skinUrl) {
+            org.bukkit.profile.PlayerProfile profile = Bukkit.createPlayerProfile(UUID.randomUUID());
+            profile.getTextures().setSkin(skinUrl);
+            SkullMeta meta = (SkullMeta) item.getItemMeta();
+            meta.setOwnerProfile(profile);
+            item.setItemMeta(meta);
+        }
     }
 }

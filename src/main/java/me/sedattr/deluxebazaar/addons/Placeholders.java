@@ -8,6 +8,8 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+
 public class Placeholders extends PlaceholderExpansion {
     @Override
     public @NotNull String getIdentifier() {
@@ -26,6 +28,12 @@ public class Placeholders extends PlaceholderExpansion {
 
     @Override
     public String onRequest(OfflinePlayer player, String identifier) {
+        // Item placeholders: %bazaar_buyprice_formatted_ITEM%, %bazaar_sell_amount_ITEM% ... (item names can contain "_")
+        String lower = identifier.toLowerCase(Locale.ROOT);
+        for (String prefix : ITEM_PREFIXES) {
+            if (lower.startsWith(prefix + "_"))
+                return getItemPlaceholder(player, prefix, identifier.substring(prefix.length() + 1));
+        }
 
         // %bazaar_buy_orders%
         if (identifier.contains("buy_orders")) {
@@ -73,93 +81,56 @@ public class Placeholders extends PlaceholderExpansion {
             return playerBazaar.getCategory();
         }
 
-        String[] args = identifier.split("_");
-        if (args.length < 1)
-            return "0";
+        return "";
+    }
 
-        String item = args[args.length - 1];
-        if (item == null)
-            return "0";
+    private static final String[] ITEM_PREFIXES = {
+            "buyprice_formatted", "buy_price_formatted", "sellprice_formatted", "sell_price_formatted",
+            "buyprice_fixed", "buy_price_fixed", "sellprice_fixed", "sell_price_fixed",
+            "buy_amount", "buy_count", "sell_amount", "sell_count",
+            "buy_stock", "buystock", "sell_stock", "sellstock"
+    };
 
-        ConfigurationSection itemSection = DeluxeBazaar.getInstance().itemsFile.getConfigurationSection("items." + item);
-        if (itemSection == null)
-            return "0";
-
+    private String getItemPlaceholder(OfflinePlayer player, String prefix, String item) {
         BazaarItem bazaarItem = DeluxeBazaar.getInstance().bazaarItems.get(item);
+        if (bazaarItem == null)
+            for (String key : DeluxeBazaar.getInstance().bazaarItems.keySet())
+                if (key.equalsIgnoreCase(item)) {
+                    item = key;
+                    bazaarItem = DeluxeBazaar.getInstance().bazaarItems.get(key);
+                    break;
+                }
         if (bazaarItem == null)
             return "0";
 
-        // %bazaar_buyprice_formatted_ITEMNAME%
-        if (identifier.contains("buy_price_formatted")) {
-            return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getBuyPrice());
+        switch (prefix) {
+            case "buyprice_formatted":
+            case "buy_price_formatted":
+                return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getBuyPrice());
+            case "sellprice_formatted":
+            case "sell_price_formatted":
+                return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getSellPrice());
+            case "buyprice_fixed":
+            case "buy_price_fixed":
+                return String.valueOf(bazaarItem.getBuyPrice());
+            case "sellprice_fixed":
+            case "sell_price_fixed":
+                return String.valueOf(bazaarItem.getSellPrice());
+            case "buy_amount":
+            case "buy_count":
+                return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getTotalBuyCount());
+            case "sell_amount":
+            case "sell_count":
+                return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getTotalSellCount());
+            default: {
+                String type = prefix.startsWith("buy") ? "buy" : "sell";
+                boolean stockEnabled = DeluxeBazaar.getInstance().orderHandler.isStockEnabled(item, type);
+                int stock = stockEnabled ? DeluxeBazaar.getInstance().orderHandler.getStockCount(player, item, type) : 0;
+                if (stock <= 0)
+                    return stockEnabled ? "0" : "false";
+
+                return String.valueOf(stock);
+            }
         }
-
-        // %bazaar_sellprice_formatted_ITEMNAME%
-        if (identifier.contains("sell_price_formatted")) {
-            return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getSellPrice());
-        }
-
-        // %bazaar_buyprice_fixed_ITEMNAME%
-        if (identifier.contains("buy_price_fixed")) {
-            return String.valueOf(bazaarItem.getBuyPrice());
-        }
-
-        // %bazaar_sellprice_fixed_ITEMNAME%
-        if (identifier.contains("sell_price_fixed")) {
-            return String.valueOf(bazaarItem.getSellPrice());
-        }
-
-        // %bazaar_buystock_ITEMNAME%
-        if (identifier.contains("buy_stock")) {
-            boolean buyStockEnabled = DeluxeBazaar.getInstance().orderHandler.isStockEnabled(item, "buy");
-            int buyStock = buyStockEnabled ? DeluxeBazaar.getInstance().orderHandler.getStockCount(player, item, "buy") : 0;
-            if (buyStock <= 0)
-                if (buyStockEnabled)
-                    return "0";
-                else
-                    return "false";
-
-            return String.valueOf(buyStock);
-        }
-
-        // %bazaar_sellstock_ITEMNAME%
-        if (identifier.contains("sell_stock")) {
-            boolean sellStockEnabled = DeluxeBazaar.getInstance().orderHandler.isStockEnabled(item, "sell");
-            int sellStock = sellStockEnabled ? DeluxeBazaar.getInstance().orderHandler.getStockCount(player, item, "sell") : 0;
-            if (sellStock <= 0)
-                if (sellStockEnabled)
-                    return "0";
-                else
-                    return "false";
-
-            return String.valueOf(sellStock);
-        }
-
-        /*
-        // %bazaar_sell_stock_ITEMNAME%
-        if (identifier.contains("sell_stock")) {
-            boolean sellStockEnabled = DeluxeBazaar.getInstance().orderHandler.isStockEnabled(item);
-            int sellStock = sellStockEnabled ? DeluxeBazaar.getInstance().orderHandler.getStockCount(player, "sell", args[0]) : 0;
-            if (sellStock <= 0)
-                if (sellStockEnabled)
-                    return "0";
-                else
-                    return "false";
-
-            return String.valueOf(sellStock);
-        }
-         */
-
-        // %bazaar_buy_amount_ITEMNAME%
-        if (identifier.contains("buy_count")) {
-            return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getTotalBuyCount());
-        }
-
-        // %bazaar_sell_amount_ITEMNAME%
-        if (identifier.contains("sell_count")) {
-            return DeluxeBazaar.getInstance().numberFormat.format(bazaarItem.getTotalSellCount());
-        }
-
-        return "";
     }
 }

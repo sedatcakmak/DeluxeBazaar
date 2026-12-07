@@ -159,6 +159,8 @@ public class OrdersMenu {
                     if (total < playerOrder.getAmount())
                         playerOrder.setCollected(total);
                     else {
+                        // marked as collected before removing, so a repeated click can't be paid twice
+                        playerOrder.setCollected(total);
                         if (type.equals(OrderType.BUY))
                             playerBazaar.getBuyOrders().remove(playerOrder);
                         else

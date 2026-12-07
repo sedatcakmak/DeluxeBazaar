@@ -87,7 +87,8 @@ public class MenuHandler {
                                 Logger.sendConsoleMessage("&f" + material + " &eis wrong material in main menu!", Logger.LogLevel.WARN);
                             else {
                                 glass.setType(mat);
-                                glass.setDurability((short) glassSection.getInt("data"));
+                                if (DeluxeBazaar.getInstance().version < 13)
+                                    glass.setDurability((short) glassSection.getInt("data"));
 
                                 if (DeluxeBazaar.getInstance().version > 13 && glassSection.getInt("model", 0) != 0) {
                                     ItemMeta meta = glass.getItemMeta();
@@ -122,6 +123,9 @@ public class MenuHandler {
         String title = section.getName().equals("main") && type.equalsIgnoreCase("search") && DeluxeBazaar.getInstance().categoriesFile.getString("search.title") != null ? DeluxeBazaar.getInstance().categoriesFile.getString("search.title") : section.getString("title");
         if (title == null)
             title = "&cTitle is missing in config!";
+
+        // parsed before the internal placeholders are replaced, so text typed by players is never parsed
+        title = Utils.placeholderApi(player, title);
 
         if (placeholderUtil != null) {
             HashMap<String, String> placeholders = placeholderUtil.getPlaceholders();

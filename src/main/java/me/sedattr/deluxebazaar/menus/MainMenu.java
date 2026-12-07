@@ -269,17 +269,25 @@ public class MainMenu implements MenuManager {
 
         int i = 0;
         for (String subcategory : subcategories) {
-            if (i >= slots.size())
-                return;
+            // entry format: ITEM, ITEM:PAGE or ITEM:PAGE:SLOT
             String[] args = subcategory.split("[:]", 3);
 
-            int itemPage = args.length > 1 ? Integer.parseInt(args[1]) : 1;
+            int itemPage;
+            try {
+                itemPage = args.length > 1 ? Integer.parseInt(args[1].trim()) : 1;
+                if (args.length > 2)
+                    Integer.parseInt(args[2].trim());
+            } catch (NumberFormatException e) {
+                continue;
+            }
             if (itemPage != this.page)
+                continue;
+            if (args.length < 3 && i >= slots.size())
                 continue;
 
             ConfigurationSection section = DeluxeBazaar.getInstance().itemsFile.getConfigurationSection("groups." + args[0]);
 
-            int slot = slots.get(i);
+            int slot = i < slots.size() ? slots.get(i) : 0;
             List<String> lore = new ArrayList<>();
             boolean disableLore = DeluxeBazaar.getInstance().configFile.getBoolean("settings.disable_price_lore", true);
             ItemStack itemStack;
@@ -429,7 +437,7 @@ public class MainMenu implements MenuManager {
                     meta.addItemFlags(ItemFlag.values());
                 else
                     for (String flag : flags)
-                        meta.addItemFlags(ItemFlag.valueOf(flag));
+                        Utils.addItemFlag(meta, flag);
             }
 
             if (isSubcategory) {
@@ -444,7 +452,7 @@ public class MainMenu implements MenuManager {
             Utils.addMenuItemFlags(itemStack);
 
             if (args.length > 2)
-                slot = Integer.parseInt(args[2]);
+                slot = Integer.parseInt(args[2].trim());
             else
                 i++;
 
@@ -533,7 +541,7 @@ public class MainMenu implements MenuManager {
     @Override
     public void inputResult(String input) {
         searchedItems = new ArrayList<>();
-        searched = input;
+        searched = input == null ? null : input.replace("%", "");
         if (searched == null || searched.equals("")) {
             openMenu(playerBazaar.getCategory(), 1);
             return;

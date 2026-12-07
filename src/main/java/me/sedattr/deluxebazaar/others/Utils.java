@@ -130,10 +130,25 @@ public class Utils {
             }
             else
                 for (String flag : flags)
-                    meta.addItemFlags(ItemFlag.valueOf(flag));
+                    addItemFlag(meta, flag);
         }
 
         item.setItemMeta(meta);
+    }
+
+    // Flags are renamed or removed between versions (HIDE_POTION_EFFECTS is gone on 1.20.5+), so unknown names are skipped.
+    public static void addItemFlag(ItemMeta meta, String name) {
+        if (name == null)
+            return;
+
+        String[] names = name.equals("HIDE_POTION_EFFECTS") ?
+                new String[]{name, "HIDE_ADDITIONAL_TOOLTIP", "HIDE_POTION_CONTENTS"} : new String[]{name};
+        for (String flag : names)
+            try {
+                meta.addItemFlags(ItemFlag.valueOf(flag));
+                return;
+            } catch (IllegalArgumentException ignored) {
+            }
     }
 
     public static void changeName(ItemStack item, String name, PlaceholderUtil placeholderUtil) {
@@ -191,7 +206,7 @@ public class Utils {
         if (s == null || s.isEmpty())
             return "";
 
-        if (!Bukkit.getVersion().contains("1.16") && !Bukkit.getVersion().contains("1.17") && !Bukkit.getVersion().contains("1.18") && !Bukkit.getVersion().contains("1.19") && !Bukkit.getVersion().contains("1.20") && !Bukkit.getVersion().contains("1.21") && !Bukkit.getVersion().contains("1.22"))
+        if (VersionHelper.version() < 16)
             return ChatColor.translateAlternateColorCodes('&', s);
 
         Pattern pattern = Pattern.compile("#[a-fA-F0-9]{6}");
@@ -236,11 +251,24 @@ public class Utils {
         if (name == null || name.isEmpty())
             return;
 
-        Sound sound = Sound.valueOf(name);
+        Sound sound = getSound(name);
         if (sound == null)
             return;
 
         player.playSound(player.getLocation(), sound, (float) section.getDouble("volume", 1.0), (float) section.getDouble("pitch", 1.0));
+    }
+
+    // Sound is an enum on old servers and an interface on 1.21.3+, so Sound.valueOf cannot be called directly.
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Sound getSound(String name) {
+        try {
+            if (Sound.class.isEnum())
+                return (Sound) Enum.valueOf((Class) Sound.class, name.toUpperCase(Locale.ROOT));
+
+            return (Sound) Sound.class.getMethod("valueOf", String.class).invoke(null, name.toUpperCase(Locale.ROOT));
+        } catch (Exception | LinkageError e) {
+            return null;
+        }
     }
 
     public static boolean sendMessage(CommandSender player, String text, PlaceholderUtil placeholderUtil) {
@@ -398,7 +426,7 @@ public class Utils {
                 meta.addItemFlags(ItemFlag.values());
             else
                 for (String flag : flags)
-                    meta.addItemFlags(ItemFlag.valueOf(flag));
+                    addItemFlag(meta, flag);
         }
 
         if (DeluxeBazaar.getInstance().version > 13 && section.getInt("model", 0) != 0)
@@ -414,12 +442,24 @@ public class Utils {
                     continue;
 
                 Enchantment enchantment = Enchantment.getByName(args[0]);
+                if (enchantment == null && DeluxeBazaar.getInstance().version >= 13)
+                    enchantment = EnchantmentKeys.byKey(args[0].toLowerCase(Locale.ROOT));
                 if (enchantment == null)
                     continue;
 
-                item.addUnsafeEnchantment(enchantment, Integer.parseInt(args[1]));
+                try {
+                    item.addUnsafeEnchantment(enchantment, Integer.parseInt(args[1].trim()));
+                } catch (NumberFormatException ignored) {
+                }
             }
 
         return item;
+    }
+
+    /** Own class so that servers older than 1.13 never load NamespacedKey (only reached behind a version check). */
+    private static final class EnchantmentKeys {
+        static Enchantment byKey(String name) {
+            return Enchantment.getByKey(org.bukkit.NamespacedKey.minecraft(name));
+        }
     }
 }

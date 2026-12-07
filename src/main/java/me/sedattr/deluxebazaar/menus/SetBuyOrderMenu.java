@@ -163,7 +163,8 @@ public class SetBuyOrderMenu implements MenuManager {
             }
         }
 
-        if (number <= 0) {
+        // NaN and Infinity can be typed too, they must never reach the economy
+        if (!(number > 0) || Double.isInfinite(number)) {
             openMenu(this.amount, this.name, "invalid");
             return;
         }
